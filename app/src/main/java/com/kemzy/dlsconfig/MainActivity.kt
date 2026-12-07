@@ -55,6 +55,34 @@ class MainActivity : Activity() {
         }
         root.addView(connect, matchWrap())
 
+        val wireGuard = Button(this).apply {
+            text = "OPEN WIREGUARD VPN"
+            setOnClickListener {
+                val wg = packageManager.getLaunchIntentForPackage("com.wireguard.android")
+                if (wg != null) {
+                    startActivity(wg)
+                    Toast.makeText(this@MainActivity,
+                        "In WireGuard, import your .conf profile and activate it there.",
+                        Toast.LENGTH_LONG).show()
+                } else {
+                    Toast.makeText(this@MainActivity,
+                        "Install the official WireGuard app first, then import your VPN profile.",
+                        Toast.LENGTH_LONG).show()
+                    startActivity(Intent(Intent.ACTION_VIEW,
+                        android.net.Uri.parse("https://play.google.com/store/apps/details?id=com.wireguard.android")))
+                }
+            }
+        }
+        root.addView(wireGuard, matchWrap())
+
+        val vpnInfo = TextView(this).apply {
+            text = "VPN NOTE: This app opens WireGuard for profile setup. The tunnel is managed by WireGuard, not by this app. Never share your .conf file or private key."
+            textSize = 12f
+            setTextColor(Color.LTGRAY)
+            setPadding(0, 10, 0, 14)
+        }
+        root.addView(vpnInfo, matchWrap())
+
         val launch = Button(this).apply {
             text = "OPEN DREAM LEAGUE SOCCER"
             setOnClickListener {
