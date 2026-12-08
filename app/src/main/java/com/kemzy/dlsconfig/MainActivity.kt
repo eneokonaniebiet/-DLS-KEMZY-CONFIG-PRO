@@ -96,7 +96,9 @@ class MainActivity : Activity() {
             if (!::wireGuardBackend.isInitialized) wireGuardBackend = GoBackend(this)
             val config = Config.parse(StringReader(raw).buffered())
             wireGuardBackend.setState(localTunnel, Tunnel.State.UP, config)
-            Toast.makeText(this, "WireGuard tunnel started. Check VPN status/handshake.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "WireGuard tunnel started. Opening DLS now.", Toast.LENGTH_LONG).show()
+            if (android.provider.Settings.canDrawOverlays(this)) FloatingMenu.show(this)
+            launchPackage("com.firsttouchgames.dls", "VPN connected. Open DLS manually if its package differs.")
         } catch (e: Exception) {
             Toast.makeText(this, "Could not start VPN: ${e.message}", Toast.LENGTH_LONG).show()
         }
