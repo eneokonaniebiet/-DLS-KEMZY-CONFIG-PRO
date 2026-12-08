@@ -1,32 +1,114 @@
 package com.kemzy.dlsconfig
+
 import android.app.Activity
+import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
+import android.view.WindowManager
 import android.widget.*
+
 class MainActivity : Activity() {
- private lateinit var prefs: SharedPreferences
- override fun onCreate(savedInstanceState: Bundle?) {
-  super.onCreate(savedInstanceState)
-  prefs=getSharedPreferences("local_presets",MODE_PRIVATE)
-  val root=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(18,18,18,18); setBackgroundColor(Color.rgb(18,19,24)) }
-  root.addView(TextView(this).apply { text="DLS KEMZY CONFIG PRO"; textSize=23f; setTextColor(Color.rgb(242,190,55)) })
-  root.addView(TextView(this).apply { text="LOCAL PRESET CONTROLS • COMPANION ONLY"; setTextColor(Color.LTGRAY); textSize=12f })
-  val scroll=ScrollView(this); val list=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
-  val names=listOf("Speed","Acceleration","Stamina","Strength","Tackling","Passing","Ball Control","Dribbling","Goalkeeping","GK Reflexes","Finishing","Sprint Speed")
-  names.forEachIndexed { index,name ->
-   list.addView(TextView(this).apply { text="$name • ${prefs.getInt("v$index",50)}"; setTextColor(Color.WHITE); textSize=15f })
-   list.addView(SeekBar(this).apply { max=90; progress=prefs.getInt("v$index",50)-10; setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener {
-    override fun onProgressChanged(s:SeekBar?,p:Int,fromUser:Boolean) { if(fromUser)prefs.edit().putInt("v$index",p+10).apply() }
-    override fun onStartTrackingTouch(s:SeekBar?) {}
-    override fun onStopTrackingTouch(s:SeekBar?) {}
-   }) })
-  }
-  scroll.addView(list); root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
-  root.addView(Button(this).apply { text="OPEN WIREGUARD"; setOnClickListener { val i=packageManager.getLaunchIntentForPackage("com.wireguard.android"); if(i!=null)startActivity(i) else Toast.makeText(this@MainActivity,"Install WireGuard first",Toast.LENGTH_SHORT).show() } })
-  root.addView(Button(this).apply { text="OPEN DLS"; setOnClickListener { Toast.makeText(this@MainActivity,"Open DLS from launcher. Sliders don't alter game stats.",Toast.LENGTH_LONG).show() } })
-  root.addView(TextView(this).apply { text="Sliders save local values only. They do not inject into DLS or create a VPN tunnel."; setTextColor(Color.LTGRAY); gravity=Gravity.CENTER; textSize=12f })
-  setContentView(root)
- }
+    private lateinit var prefs: SharedPreferences
+    private val controls = listOf("Speed", "Acceleration", "Stamina", "Strength", "Tackling", "Passing", "Ball Control", "Dribbling", "Goalkeeping", "GK Reflexes", "Finishing", "Sprint Speed")
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        prefs = getSharedPreferences("local_presets", MODE_PRIVATE)
+        renderMain()
+    }
+
+    private fun renderMain() {
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(18,18,18,18); setBackgroundColor(Color.rgb(18,19,24)) }
+        root.addView(TextView(this).apply { text = "DLS KEMZY CONFIG PRO"; textSize = 23f; setTextColor(Color.rgb(242,190,55)) })
+        root.addView(TextView(this).apply { text = "PRESETS • FLOATING PANEL • VPN PROFILE"; setTextColor(Color.LTGRAY); textSize = 12f })
+        val scroll = ScrollView(this)
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        controls.forEachIndexed { index, name ->
+            val label = TextView(this).apply { text = "$name • ${prefs.getInt("v$index",50)}"; setTextColor(Color.WHITE); textSize = 15f }
+            list.addView(label)
+            list.addView(SeekBar(this).apply {
+                max = 90; progress = prefs.getInt("v$index",50)-10
+                setOnSeekBarChangeListener(object: SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
+                        if (fromUser) { prefs.edit().putInt("v$index",p+10).apply(); label.text = "$name • ${p+10}" }
+                    }
+                    override fun onStartTrackingTouch(s: SeekBar?) {}
+                    override fun onStopTrackingTouch(s: SeekBar?) {}
+                })
+            })
+        }
+        scroll.addView(list); root.addView(scroll, LinearLayout.LayoutParams(-1,0,1f))
+        root.addView(Button(this).apply { text = "IMPORT WIREGUARD CONFIG (.conf)"; setOnClickListener {
+            val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { type = "*/*"; addCategory(Intent.CATEGORY_OPENABLE) }
+            startActivityForResult(i, 77)
+        }})
+        root.addView(Button(this).apply { text = "OPEN WIREGUARD APP"; setOnClickListener { launchPackage("com.wireguard.android", "Install WireGuard app first") } })
+        root.addView(Button(this).apply { text = "ENABLE FLOATING MENU"; setOnClickListener {
+            if (android.provider.Settings.canDrawOverlays(this@MainActivity)) {
+                FloatingMenu.show(this@MainActivity)
+                Toast.makeText(this@MainActivity,"Floating K button enabled; return to game to view the panel.",Toast.LENGTH_LONG).show()
+            } else startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+        }})
+        root.addView(Button(this).apply { text = "LAUNCH DLS"; setOnClickListener { launchPackage("com.firsttouchgames.dls", "DLS app not found by package name; open it from your launcher") } })
+        root.addView(TextView(this).apply { text = "Sliders save local presets only and do not change DLS game stats. Importing a WireGuard profile stores it locally; this build hands it off to WireGuard for activation."; setTextColor(Color.LTGRAY); gravity = Gravity.CENTER; textSize = 12f })
+        setContentView(root)
+    }
+
+    private fun launchPackage(pkg: String, missing: String) {
+        val i = packageManager.getLaunchIntentForPackage(pkg)
+        if (i != null) startActivity(i) else Toast.makeText(this, missing, Toast.LENGTH_LONG).show()
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 77 && resultCode == RESULT_OK && data?.data != null) {
+            try {
+                val text = contentResolver.openInputStream(data.data!!)?.bufferedReader()?.use { it.readText() } ?: ""
+                if (text.contains("[Interface]") && text.contains("[Peer]") && text.contains("PrivateKey") && text.contains("PublicKey")) {
+                    getSharedPreferences("vpn_profile", MODE_PRIVATE).edit().putString("wireguard_conf", text).apply()
+                    Toast.makeText(this, "Profile saved on device. Open WireGuard and import the file there to connect.", Toast.LENGTH_LONG).show()
+                } else Toast.makeText(this, "File doesn't look like a valid WireGuard profile.", Toast.LENGTH_LONG).show()
+            } catch (e: Exception) { Toast.makeText(this, "Import failed: ${e.message}", Toast.LENGTH_LONG).show() }
+        }
+    }
+}
+
+object FloatingMenu {
+    private var bubble: android.view.View? = null
+    private var panel: android.view.View? = null
+    private var manager: WindowManager? = null
+
+    fun show(activity: Activity) {
+        if (bubble != null) return
+        manager = activity.getSystemService(Activity.WINDOW_SERVICE) as WindowManager
+        val button = Button(activity).apply {
+            text = "K"; textSize = 18f; setTextColor(Color.BLACK); setBackgroundColor(Color.rgb(242,190,55))
+            setOnClickListener { showPanel(activity) }
+        }
+        val params = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            android.graphics.PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.END; x = 20; y = 220 }
+        bubble = button
+        try { manager?.addView(button, params) } catch (_: Exception) { bubble = null }
+    }
+
+    private fun showPanel(activity: Activity) {
+        val wm = manager ?: return
+        if (panel != null) { try { wm.removeView(panel) } catch (_: Exception) {}; panel = null; return }
+        val box = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; setPadding(12,12,12,12); setBackgroundColor(Color.rgb(25,25,30)) }
+        box.addView(TextView(activity).apply { text = "KEMZY QUICK PANEL"; setTextColor(Color.rgb(242,190,55)); textSize = 18f })
+        val prefs = activity.getSharedPreferences("local_presets",0)
+        val names = listOf("Speed","Acceleration","Stamina","Strength","Tackling","Passing","Control","Dribbling","Goalkeeping","GK Reflexes","Finishing","Sprint Speed")
+        names.forEachIndexed { i, name -> box.addView(TextView(activity).apply { text = "$name: ${prefs.getInt("v$i",50)}"; setTextColor(Color.WHITE); textSize = 12f }) }
+        box.addView(Button(activity).apply { text = "OPEN CONFIG APP"; setOnClickListener { activity.startActivity(activity.packageManager.getLaunchIntentForPackage(activity.packageName)) } })
+        box.addView(Button(activity).apply { text = "CLOSE PANEL"; setOnClickListener { try { wm.removeView(box) } catch (_: Exception) {}; panel = null } })
+        val p = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            android.graphics.PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.END; x = 20; y = 280 }
+        panel = box
+        try { wm.addView(box,p) } catch (_: Exception) { panel = null }
+    }
 }
