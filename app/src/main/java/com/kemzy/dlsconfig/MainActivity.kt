@@ -130,7 +130,8 @@ class MainActivity : Activity() {
         } catch (_: Exception) {}
         Toast.makeText(this, "VPN attempt started, but Android could not identify DLS. Tap LAUNCH DLS and open the installed game.", Toast.LENGTH_LONG).show()
     }
-\n    private fun launchPackage(pkg: String, missing: String) {
+
+    private fun launchPackage(pkg: String, missing: String) {
         val i = packageManager.getLaunchIntentForPackage(pkg)
         if (i != null) startActivity(i) else Toast.makeText(this, missing, Toast.LENGTH_LONG).show()
     }
