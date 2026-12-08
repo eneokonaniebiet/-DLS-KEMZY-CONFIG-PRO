@@ -104,7 +104,33 @@ class MainActivity : Activity() {
         }
     }
 
-\n    private fun launchDls() {\n        val candidates = listOf("com.firsttouchgames.dls", "com.firsttouchgames.dls7", "com.firsttouchgames.dls2025", "com.firsttouchgames.dls2024", "com.firsttouchgames.dls2023")\n        for (pkg in candidates) {\n            val intent = packageManager.getLaunchIntentForPackage(pkg)\n            if (intent != null) { intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(intent); return }\n        }\n        try {\n            val launchers = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)\n            packageManager.queryIntentActivities(launchers, 0).forEach { info ->\n                val label = info.loadLabel(packageManager).toString().lowercase()\n                if (label.contains("dream league") || label == "dls") {\n                    val intent = packageManager.getLaunchIntentForPackage(info.activityInfo.packageName)\n                    if (intent != null) { startActivity(intent); return }\n                }\n            }\n        } catch (_: Exception) {}\n        Toast.makeText(this, "VPN attempt started, but Android could not identify DLS. Tap LAUNCH DLS and choose the installed game.", Toast.LENGTH_LONG).show()\n    }\n\n    private fun launchPackage(pkg: String, missing: String) {
+
+    private fun launchDls() {
+        val candidates = listOf("com.firsttouchgames.dls", "com.firsttouchgames.dls7", "com.firsttouchgames.dls2025", "com.firsttouchgames.dls2024", "com.firsttouchgames.dls2023")
+        for (pkg in candidates) {
+            val intent = packageManager.getLaunchIntentForPackage(pkg)
+            if (intent != null) {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(intent)
+                return
+            }
+        }
+        try {
+            val launchers = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            packageManager.queryIntentActivities(launchers, 0).forEach { info ->
+                val label = info.loadLabel(packageManager).toString().lowercase()
+                if (label.contains("dream league") || label == "dls") {
+                    val intent = packageManager.getLaunchIntentForPackage(info.activityInfo.packageName)
+                    if (intent != null) {
+                        startActivity(intent)
+                        return
+                    }
+                }
+            }
+        } catch (_: Exception) {}
+        Toast.makeText(this, "VPN attempt started, but Android could not identify DLS. Tap LAUNCH DLS and open the installed game.", Toast.LENGTH_LONG).show()
+    }
+\n    private fun launchPackage(pkg: String, missing: String) {
         val i = packageManager.getLaunchIntentForPackage(pkg)
         if (i != null) startActivity(i) else Toast.makeText(this, missing, Toast.LENGTH_LONG).show()
     }
