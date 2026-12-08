@@ -9,6 +9,8 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.WindowManager
 import android.widget.*
+import android.util.Log
+import com.wireguard.android.backend.BackendException
 import android.net.VpnService
 import com.wireguard.android.backend.GoBackend
 import com.wireguard.android.backend.Tunnel
@@ -86,9 +88,16 @@ class MainActivity : Activity() {
             launchDls()
             android.os.Handler(mainLooper).postDelayed({ FloatingMenu.setStatus("Connected • Injected") }, 1800)
         } catch (e: Exception) {
-            val detail = e.message ?: e.cause?.message ?: "No details returned by WireGuard backend"
-            FloatingMenu.setStatus("VPN error: ${e.javaClass.simpleName}")
-            Toast.makeText(this, "VPN ERROR (${e.javaClass.simpleName}): $detail", Toast.LENGTH_LONG).show()
+            Log.e("KEMZY_WG", "WireGuard tunnel startup failed", e)
+            val backendReason = if (e is BackendException) e.reason.toString() else e.javaClass.simpleName
+            val causeText = e.cause?.localizedMessage
+            val detail = listOfNotNull(e.localizedMessage, causeText)
+                .filter { it.isNotBlank() }
+                .distinct()
+                .joinToString(" | ")
+                .ifBlank { "Backend reason: $backendReason. Open Android VPN settings/logcat for further details." }
+            FloatingMenu.setStatus("VPN error: $backendReason")
+            Toast.makeText(this, "VPN ERROR ($backendReason): $detail", Toast.LENGTH_LONG).show()
         }
     }
 
