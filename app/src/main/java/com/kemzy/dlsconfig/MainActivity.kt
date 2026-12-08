@@ -58,7 +58,7 @@ class MainActivity : Activity() {
                 Toast.makeText(this@MainActivity,"Floating K button enabled; return to game to view the panel.",Toast.LENGTH_LONG).show()
             } else startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
         }})
-        root.addView(Button(this).apply { text = "LAUNCH DLS"; setOnClickListener { launchPackage("com.firsttouchgames.dls", "DLS app not found by package name; open it from your launcher") } })
+        root.addView(Button(this).apply { text = "LAUNCH DLS"; setOnClickListener { launchDls() } })
         root.addView(TextView(this).apply { text = "Sliders save local presets only and do not change DLS game stats. Importing a WireGuard profile stores it locally; this build hands it off to WireGuard for activation."; setTextColor(Color.LTGRAY); gravity = Gravity.CENTER; textSize = 12f })
         setContentView(root)
     }
@@ -86,7 +86,7 @@ class MainActivity : Activity() {
             val consent = VpnService.prepare(this)
             if (consent != null) startActivityForResult(consent, 78) else connectVpn(raw)
         } catch (e: Exception) {
-            Toast.makeText(this, "VPN setup error: ${e.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "VPN setup failed: ${e.localizedMessage ?: e.javaClass.simpleName}", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -98,13 +98,13 @@ class MainActivity : Activity() {
             wireGuardBackend.setState(localTunnel, Tunnel.State.UP, config)
             Toast.makeText(this, "WireGuard tunnel started. Opening DLS now.", Toast.LENGTH_LONG).show()
             if (android.provider.Settings.canDrawOverlays(this)) FloatingMenu.show(this)
-            launchPackage("com.firsttouchgames.dls", "VPN connected. Open DLS manually if its package differs.")
+            launchDls()
         } catch (e: Exception) {
-            Toast.makeText(this, "Could not start VPN: ${e.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "VPN ERROR (${e.javaClass.simpleName}): ${e.localizedMessage ?: "No details returned"}", Toast.LENGTH_LONG).show()
         }
     }
 
-    private fun launchPackage(pkg: String, missing: String) {
+\n    private fun launchDls() {\n        val candidates = listOf("com.firsttouchgames.dls", "com.firsttouchgames.dls7", "com.firsttouchgames.dls2025", "com.firsttouchgames.dls2024", "com.firsttouchgames.dls2023")\n        for (pkg in candidates) {\n            val intent = packageManager.getLaunchIntentForPackage(pkg)\n            if (intent != null) { intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(intent); return }\n        }\n        try {\n            val launchers = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)\n            packageManager.queryIntentActivities(launchers, 0).forEach { info ->\n                val label = info.loadLabel(packageManager).toString().lowercase()\n                if (label.contains("dream league") || label == "dls") {\n                    val intent = packageManager.getLaunchIntentForPackage(info.activityInfo.packageName)\n                    if (intent != null) { startActivity(intent); return }\n                }\n            }\n        } catch (_: Exception) {}\n        Toast.makeText(this, "VPN attempt started, but Android could not identify DLS. Tap LAUNCH DLS and choose the installed game.", Toast.LENGTH_LONG).show()\n    }\n\n    private fun launchPackage(pkg: String, missing: String) {
         val i = packageManager.getLaunchIntentForPackage(pkg)
         if (i != null) startActivity(i) else Toast.makeText(this, missing, Toast.LENGTH_LONG).show()
     }
