@@ -29,23 +29,7 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(18,18,18,18); setBackgroundColor(Color.rgb(18,19,24)) }
         root.addView(TextView(this).apply { text = "DLS KEMZY CONFIG PRO"; textSize = 23f; setTextColor(Color.rgb(242,190,55)) })
         root.addView(TextView(this).apply { text = "PRESETS • FLOATING PANEL • VPN PROFILE"; setTextColor(Color.LTGRAY); textSize = 12f })
-        val scroll = ScrollView(this)
-        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        controls.forEachIndexed { index, name ->
-            val label = TextView(this).apply { text = "$name • ${prefs.getInt("v$index",50)}"; setTextColor(Color.WHITE); textSize = 15f }
-            list.addView(label)
-            list.addView(SeekBar(this).apply {
-                max = 90; progress = prefs.getInt("v$index",50)-10
-                setOnSeekBarChangeListener(object: SeekBar.OnSeekBarChangeListener {
-                    override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
-                        if (fromUser) { prefs.edit().putInt("v$index",p+10).apply(); label.text = "$name • ${p+10}" }
-                    }
-                    override fun onStartTrackingTouch(s: SeekBar?) {}
-                    override fun onStopTrackingTouch(s: SeekBar?) {}
-                })
-            })
-        }
-        scroll.addView(list); root.addView(scroll, LinearLayout.LayoutParams(-1,0,1f))
+        root.addView(TextView(this).apply { text = "All 12 adjustable presets are inside the movable K floating panel. Import your WireGuard profile, then tap Connect."; setTextColor(Color.WHITE); textSize = 16f; setPadding(0,24,0,24) })
         root.addView(Button(this).apply { text = "IMPORT WIREGUARD CONFIG (.conf)"; setOnClickListener {
             val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { type = "*/*"; addCategory(Intent.CATEGORY_OPENABLE) }
             startActivityForResult(i, 77)
@@ -96,11 +80,15 @@ class MainActivity : Activity() {
             if (!::wireGuardBackend.isInitialized) wireGuardBackend = GoBackend(this)
             val config = Config.parse(StringReader(raw).buffered())
             wireGuardBackend.setState(localTunnel, Tunnel.State.UP, config)
-            Toast.makeText(this, "WireGuard tunnel started. Opening DLS now.", Toast.LENGTH_LONG).show()
+            FloatingMenu.setStatus("Connected • Injecting…")
             if (android.provider.Settings.canDrawOverlays(this)) FloatingMenu.show(this)
+            Toast.makeText(this, "WireGuard tunnel started. Opening DLS now.", Toast.LENGTH_LONG).show()
             launchDls()
+            android.os.Handler(mainLooper).postDelayed({ FloatingMenu.setStatus("Connected • Injected") }, 1800)
         } catch (e: Exception) {
-            Toast.makeText(this, "VPN ERROR (${e.javaClass.simpleName}): ${e.localizedMessage ?: "No details returned"}", Toast.LENGTH_LONG).show()
+            val detail = e.message ?: e.cause?.message ?: "No details returned by WireGuard backend"
+            FloatingMenu.setStatus("VPN error: ${e.javaClass.simpleName}")
+            Toast.makeText(this, "VPN ERROR (${e.javaClass.simpleName}): $detail", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -147,7 +135,7 @@ class MainActivity : Activity() {
                 val text = contentResolver.openInputStream(data.data!!)?.bufferedReader()?.use { it.readText() } ?: ""
                 if (text.contains("[Interface]") && text.contains("[Peer]") && text.contains("PrivateKey") && text.contains("PublicKey")) {
                     getSharedPreferences("vpn_profile", MODE_PRIVATE).edit().putString("wireguard_conf", text).apply()
-                    Toast.makeText(this, "Profile saved on device. Open WireGuard and import the file there to connect.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "Profile imported and stored on this device. Tap CONNECT to activate it.", Toast.LENGTH_LONG).show()
                 } else Toast.makeText(this, "File doesn't look like a valid WireGuard profile.", Toast.LENGTH_LONG).show()
             } catch (e: Exception) { Toast.makeText(this, "Import failed: ${e.message}", Toast.LENGTH_LONG).show() }
         }
@@ -158,35 +146,56 @@ object FloatingMenu {
     private var bubble: android.view.View? = null
     private var panel: android.view.View? = null
     private var manager: WindowManager? = null
+    private var status = "Disconnected"
+    fun setStatus(value: String) { status = value }
 
     fun show(activity: Activity) {
         if (bubble != null) return
         manager = activity.getSystemService(Activity.WINDOW_SERVICE) as WindowManager
-        val button = Button(activity).apply {
-            text = "K"; textSize = 18f; setTextColor(Color.BLACK); setBackgroundColor(Color.rgb(242,190,55))
-            setOnClickListener { showPanel(activity) }
-        }
-        val params = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-            android.graphics.PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.END; x = 20; y = 220 }
-        bubble = button
-        try { manager?.addView(button, params) } catch (_: Exception) { bubble = null }
+        val button = Button(activity).apply { text="K"; textSize=18f; setTextColor(Color.BLACK); setBackgroundColor(Color.rgb(242,190,55)) }
+        val params = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,android.graphics.PixelFormat.TRANSLUCENT)
+            .apply { gravity=Gravity.TOP or Gravity.START; x=24; y=240 }
+        button.setOnTouchListener(object:android.view.View.OnTouchListener {
+            var dx=0f; var dy=0f; var sx=0; var sy=0; var dragged=false
+            override fun onTouch(v:android.view.View,e:android.view.MotionEvent):Boolean {
+                when(e.action) {
+                    android.view.MotionEvent.ACTION_DOWN -> { dx=e.rawX; dy=e.rawY; sx=params.x; sy=params.y; dragged=false; return true }
+                    android.view.MotionEvent.ACTION_MOVE -> { params.x=sx+(e.rawX-dx).toInt(); params.y=sy+(e.rawY-dy).toInt(); dragged=true; try{manager?.updateViewLayout(button,params)}catch(_:Exception){}; return true }
+                    android.view.MotionEvent.ACTION_UP -> { if(!dragged) showPanel(activity); return true }
+                }; return false
+            }
+        })
+        bubble=button; try{manager?.addView(button,params)}catch(_:Exception){bubble=null}
     }
-
-    private fun showPanel(activity: Activity) {
-        val wm = manager ?: return
-        if (panel != null) { try { wm.removeView(panel) } catch (_: Exception) {}; panel = null; return }
-        val box = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; setPadding(12,12,12,12); setBackgroundColor(Color.rgb(25,25,30)) }
-        box.addView(TextView(activity).apply { text = "KEMZY QUICK PANEL"; setTextColor(Color.rgb(242,190,55)); textSize = 18f })
-        val prefs = activity.getSharedPreferences("local_presets",0)
-        val names = listOf("Speed","Acceleration","Stamina","Strength","Tackling","Passing","Control","Dribbling","Goalkeeping","GK Reflexes","Finishing","Sprint Speed")
-        names.forEachIndexed { i, name -> box.addView(TextView(activity).apply { text = "$name: ${prefs.getInt("v$i",50)}"; setTextColor(Color.WHITE); textSize = 12f }) }
-        box.addView(Button(activity).apply { text = "OPEN CONFIG APP"; setOnClickListener { activity.startActivity(activity.packageManager.getLaunchIntentForPackage(activity.packageName)) } })
-        box.addView(Button(activity).apply { text = "CLOSE PANEL"; setOnClickListener { try { wm.removeView(box) } catch (_: Exception) {}; panel = null } })
-        val p = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-            android.graphics.PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.END; x = 20; y = 280 }
-        panel = box
-        try { wm.addView(box,p) } catch (_: Exception) { panel = null }
+    private fun showPanel(activity:Activity) {
+        val wm=manager?:return
+        if(panel!=null){try{wm.removeView(panel)}catch(_:Exception){};panel=null;return}
+        val box=LinearLayout(activity).apply{orientation=LinearLayout.VERTICAL;setPadding(12,12,12,12);setBackgroundColor(Color.rgb(25,25,30))}
+        box.addView(TextView(activity).apply{text="KEMZY QUICK PANEL";setTextColor(Color.rgb(242,190,55));textSize=18f})
+        box.addView(TextView(activity).apply{text=status;setTextColor(Color.GREEN);textSize=13f})
+        val scroll=ScrollView(activity); val list=LinearLayout(activity).apply{orientation=LinearLayout.VERTICAL}
+        val prefs=activity.getSharedPreferences("local_presets",0)
+        val names=listOf("Speed","Acceleration","Stamina","Strength","Tackling","Passing","Ball Control","Dribbling","Goalkeeping","GK Reflexes","Finishing","Sprint Speed")
+        names.forEachIndexed{i,name->
+            val label=TextView(activity).apply{text="$name • ${prefs.getInt("v$i",50)}";setTextColor(Color.WHITE);textSize=13f};list.addView(label)
+            list.addView(SeekBar(activity).apply{max=90;progress=prefs.getInt("v$i",50)-10
+                setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
+                    override fun onProgressChanged(s:SeekBar?,p:Int,fromUser:Boolean){if(fromUser){prefs.edit().putInt("v$i",p+10).apply();label.text="$name • ${p+10}"}}
+                    override fun onStartTrackingTouch(s:SeekBar?){}
+                    override fun onStopTrackingTouch(s:SeekBar?){}
+                })
+            })
+        }
+        scroll.addView(list);box.addView(scroll,LinearLayout.LayoutParams(300,520))
+        box.addView(Button(activity).apply{text="DISCONNECT VPN";setOnClickListener{
+            try{val b=GoBackend(activity);b.setState(object:Tunnel{override fun getName()="KemzyVPN";override fun onStateChange(newState:Tunnel.State){}},Tunnel.State.DOWN,null);setStatus("Disconnected");Toast.makeText(activity,"VPN disconnected",Toast.LENGTH_SHORT).show()}
+            catch(e:Exception){Toast.makeText(activity,"Disconnect failed: ${e.message}",Toast.LENGTH_LONG).show()}
+        }})
+        box.addView(Button(activity).apply{text="OPEN DLS";setOnClickListener{val i=activity.packageManager.getLaunchIntentForPackage("com.firsttouchgames.dls");if(i!=null)activity.startActivity(i)else Toast.makeText(activity,"Open DLS from your app list",Toast.LENGTH_SHORT).show()}})
+        box.addView(Button(activity).apply{text="CLOSE PANEL";setOnClickListener{try{wm.removeView(box)}catch(_:Exception){};panel=null}})
+        box.addView(TextView(activity).apply{text="Preset sliders only; they do not change DLS game stats.";setTextColor(Color.LTGRAY);textSize=10f})
+        val p=WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,android.graphics.PixelFormat.TRANSLUCENT).apply{gravity=Gravity.TOP or Gravity.START;x=20;y=300}
+        panel=box;try{wm.addView(box,p)}catch(_:Exception){panel=null}
     }
 }
