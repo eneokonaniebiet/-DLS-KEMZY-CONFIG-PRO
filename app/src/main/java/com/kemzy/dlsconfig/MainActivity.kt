@@ -9,6 +9,11 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.WindowManager
 import android.widget.*
+import android.net.VpnService
+import com.wireguard.android.backend.GoBackend
+import com.wireguard.android.backend.Tunnel
+import com.wireguard.config.Config
+import java.io.StringReader
 
 class MainActivity : Activity() {
     private lateinit var prefs: SharedPreferences
@@ -45,6 +50,7 @@ class MainActivity : Activity() {
             val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { type = "*/*"; addCategory(Intent.CATEGORY_OPENABLE) }
             startActivityForResult(i, 77)
         }})
+        root.addView(Button(this).apply { text = "CONNECT / DISCONNECT WIREGUARD VPN"; setOnClickListener { toggleVpn() } })
         root.addView(Button(this).apply { text = "OPEN WIREGUARD APP"; setOnClickListener { launchPackage("com.wireguard.android", "Install WireGuard app first") } })
         root.addView(Button(this).apply { text = "ENABLE FLOATING MENU"; setOnClickListener {
             if (android.provider.Settings.canDrawOverlays(this@MainActivity)) {
@@ -57,6 +63,45 @@ class MainActivity : Activity() {
         setContentView(root)
     }
 
+    private val localTunnel = object : Tunnel {
+        override fun getName() = "KemzyVPN"
+        override fun onStateChange(newState: Tunnel.State) { }
+    }
+    private lateinit var wireGuardBackend: GoBackend
+
+    private fun toggleVpn() {
+        try {
+            if (!::wireGuardBackend.isInitialized) wireGuardBackend = GoBackend(this)
+            val running = wireGuardBackend.runningTunnelNames.contains(localTunnel.name)
+            if (running) {
+                wireGuardBackend.setState(localTunnel, Tunnel.State.DOWN, null)
+                Toast.makeText(this, "WireGuard VPN disconnected", Toast.LENGTH_LONG).show()
+                return
+            }
+            val raw = getSharedPreferences("vpn_profile", MODE_PRIVATE).getString("wireguard_conf", null)
+            if (raw.isNullOrBlank()) {
+                Toast.makeText(this, "Import your valid WireGuard .conf profile first", Toast.LENGTH_LONG).show()
+                return
+            }
+            val consent = VpnService.prepare(this)
+            if (consent != null) startActivityForResult(consent, 78) else connectVpn(raw)
+        } catch (e: Exception) {
+            Toast.makeText(this, "VPN setup error: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun connectVpn(raw: String? = getSharedPreferences("vpn_profile", MODE_PRIVATE).getString("wireguard_conf", null)) {
+        try {
+            if (raw.isNullOrBlank()) throw IllegalStateException("No WireGuard profile imported")
+            if (!::wireGuardBackend.isInitialized) wireGuardBackend = GoBackend(this)
+            val config = Config.parse(StringReader(raw))
+            wireGuardBackend.setState(localTunnel, Tunnel.State.UP, config)
+            Toast.makeText(this, "WireGuard tunnel started. Check VPN status/handshake.", Toast.LENGTH_LONG).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "Could not start VPN: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun launchPackage(pkg: String, missing: String) {
         val i = packageManager.getLaunchIntentForPackage(pkg)
         if (i != null) startActivity(i) else Toast.makeText(this, missing, Toast.LENGTH_LONG).show()
@@ -64,6 +109,10 @@ class MainActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 78) {
+            if (resultCode == RESULT_OK) connectVpn() else Toast.makeText(this, "VPN permission not granted", Toast.LENGTH_LONG).show()
+            return
+        }
         if (requestCode == 77 && resultCode == RESULT_OK && data?.data != null) {
             try {
                 val text = contentResolver.openInputStream(data.data!!)?.bufferedReader()?.use { it.readText() } ?: ""
