@@ -6,8 +6,8 @@ android {
         applicationId = "com.kemzy.dlsconfig"
         minSdk = 24
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -16,5 +16,6 @@ android {
     kotlinOptions { jvmTarget = "17" }
 }
 dependencies {
-    implementation("com.wireguard.android:tunnel:1.0.20260102")
+    // Exclave is a separate installed VPN client. This companion app launches it
+    // and DLS but does not run a second VPN backend.
 }
