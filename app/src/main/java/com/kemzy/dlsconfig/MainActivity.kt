@@ -80,9 +80,10 @@ class MainActivity : Activity() {
         try {
             if (raw.isNullOrBlank()) throw IllegalStateException("No WireGuard profile imported")
             if (!::wireGuardBackend.isInitialized) wireGuardBackend = GoBackend(this)
-            val config = Config.parse(StringReader(raw).buffered())
+            val compatibleRaw = makeIpv4CompatibleConfig(raw)
+            val config = Config.parse(StringReader(compatibleRaw).buffered())
             wireGuardBackend.setState(localTunnel, Tunnel.State.UP, config)
-            FloatingMenu.setStatus("Connected • Injecting…")
+            FloatingMenu.setStatus("WireGuard started • IPv4 mode")
             if (android.provider.Settings.canDrawOverlays(this)) FloatingMenu.show(this)
             Toast.makeText(this, "WireGuard tunnel started. Opening DLS now.", Toast.LENGTH_LONG).show()
             launchDls()
@@ -102,7 +103,7 @@ class MainActivity : Activity() {
     }
 
 
-    private fun launchDls() {
+    // Keep the imported profile untouched; use IPv4 routes/DNS for this Android backend\n    // to avoid compatibility problems with dual-stack VPN routing.\n    private fun makeIpv4CompatibleConfig(raw: String): String {\n        val ipv4OnlyKeys = setOf("Address", "DNS", "AllowedIPs")\n        return raw.lineSequence().mapNotNull { line ->\n            val trimmed = line.trim()\n            val key = trimmed.substringBefore("=", "").trim()\n            if (key in ipv4OnlyKeys && "=" in trimmed) {\n                val value = trimmed.substringAfter("=").split(",")\n                    .map { it.trim() }\n                    .filter { it.isNotEmpty() && ":" !in it }\n                if (value.isEmpty()) null else "$key = ${value.joinToString(", ")}"\n            } else line\n        }.joinToString("\\n")\n    }\n\n    private fun launchDls() {
         val candidates = listOf("com.firsttouchgames.dls", "com.firsttouchgames.dls7", "com.firsttouchgames.dls2025", "com.firsttouchgames.dls2024", "com.firsttouchgames.dls2023")
         for (pkg in candidates) {
             val intent = packageManager.getLaunchIntentForPackage(pkg)
