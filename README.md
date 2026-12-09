@@ -1,18 +1,22 @@
 # DLS KEMZY
 
-Android companion app for opening Exclave and launching Dream League Soccer.
+Android companion app for Exclave and Dream League Soccer, with a floating K quick panel.
 
-## Current behavior
-- Opens the installed Exclave app so you can select/connect your VPN profile there.
-- Launches Dream League Soccer if Android can find its installed package.
-- Does not start its own VPN service; Android generally allows only one active VPN at a time.
-- Does not automatically detect Exclave's connection state. Check connection status inside Exclave.
-- Does not inject into, modify, or control DLS gameplay. Any game-stat sliders would only store local preset values and have no in-game effect.
+## Features
+- Opens Exclave for VPN profile selection and connection (connection is managed in Exclave).
+- Launches Dream League Soccer when Android can identify the installed package.
+- Optional movable floating K button and quick panel displayed over other apps after the user grants Android's overlay permission.
+- Quick panel provides Exclave/DLS launch buttons and 12 adjustable local preset sliders (Speed, Acceleration, Stamina, Strength, Tackling, Passing, Ball Control, Dribbling, Goalkeeping, GK Reflexes, Finishing, Sprint Speed). Slider values persist on this device only.
+
+## Limitations
+- Does not start a second VPN tunnel or automatically read Exclave's VPN status.
+- Preset sliders do not change DLS gameplay, player stats, or game memory.
+- Android may remove the overlay if the app process is stopped; reopen KEMZY and enable it again if needed.
 
 ## Use
-1. Install Exclave and import a compatible profile into it.
-2. Open DLS KEMZY and tap **OPEN EXCLAVE VPN**.
-3. Connect inside Exclave.
-4. Return to DLS KEMZY and tap **LAUNCH DREAM LEAGUE SOCCER**.
+1. Install Exclave and import a compatible profile.
+2. Open KEMZY and tap **OPEN EXCLAVE VPN**; connect inside Exclave.
+3. Return to KEMZY and tap **ENABLE FLOATING K PANEL**. Grant **Display over other apps** permission and return to KEMZY, then tap the enable button again.
+4. Tap **OPEN DLS + SHOW FLOATING PANEL** or launch DLS separately. Tap the floating K bubble to show/hide quick controls.
 
-GitHub Actions builds a debug APK; download it from the workflow run's Artifacts after a successful build.
+GitHub Actions builds a debug APK. Download it from the workflow run's Artifacts after a successful build.
