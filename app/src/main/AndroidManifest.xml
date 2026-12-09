@@ -1,19 +1,14 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <queries>
+        <package android:name="com.github.dyhkwong.sagernet" />
         <package android:name="com.firsttouchgames.dls" />
         <package android:name="com.firsttouchgames.dls7" />
         <package android:name="com.firsttouchgames.dls2025" />
         <package android:name="com.firsttouchgames.dls2024" />
         <package android:name="com.firsttouchgames.dls2023" />
-        <intent>
-            <action android:name="android.intent.action.MAIN" />
-            <category android:name="android.intent.category.LAUNCHER" />
-        </intent>
     </queries>
     <application
-        android:label="DLS KEMZY CONFIG PRO"
+        android:label="DLS KEMZY"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
