@@ -38,7 +38,7 @@ class MainActivity : Activity() {
         root.addView(actionButton("LAUNCH DREAM LEAGUE SOCCER") { launchDls() })
         root.addView(actionButton("OPEN DLS + SHOW FLOATING PANEL") { enableFloatingPanel(); launchDls() })
         root.addView(TextView(this).apply {
-            text="\nPanel has app shortcuts and 12 sliders (Speed, Acceleration, Stamina, Strength, Tackling, Passing, Ball Control, Dribbling, Goalkeeping, GK Reflexes, Finishing, Sprint Speed). Sliders save local presets only and do not change DLS gameplay."
+            text="\nFloating panel includes Exclave/DLS launch shortcuts and 12 sliders (Speed, Acceleration, Stamina, Strength, Tackling, Passing, Ball Control, Dribbling, Goalkeeping, GK Reflexes, Finishing, Sprint Speed). Sliders save local presets only and do not change DLS gameplay."
             textSize=12f; setTextColor(Color.LTGRAY); gravity=Gravity.CENTER
         })
         setContentView(root)
@@ -100,10 +100,10 @@ object FloatingKPanel {
         if(panel!=null){try{manager.removeView(panel)}catch(_:Exception){};panel=null;return}
         val box=LinearLayout(activity).apply{orientation=LinearLayout.VERTICAL;setPadding(14,14,14,14);setBackgroundColor(Color.rgb(24,25,31))}
         box.addView(TextView(activity).apply{text="KEMZY QUICK PANEL";textSize=18f;setTextColor(Color.rgb(242,190,55))})
-        box.addView(TextView(activity).apply{text="VPN: Check connection inside Exclave";textSize=12f;setTextColor(Color.LTGRAY);setPadding(0,6,0,8)})
+        box.addView(TextView(activity).apply{text="VPN tunnel is managed in Exclave. If it disconnects, reopen Exclave and reconnect.";textSize=12f;setTextColor(Color.LTGRAY);setPadding(0,6,0,8)})
         box.addView(panelButton(activity,"OPEN EXCLAVE VPN"){openPackage(activity,EXCLAVE_PACKAGE,"Exclave not installed")})
         box.addView(panelButton(activity,"LAUNCH DLS"){launchDls(activity)})
-        box.addView(panelButton(activity,"HIDE PANEL"){togglePanel(activity)})
+        box.addView(panelButton(activity,"MINIMIZE TO K BUTTON"){togglePanel(activity)})
         val scroll=ScrollView(activity);val list=LinearLayout(activity).apply{orientation=LinearLayout.VERTICAL}
         val prefs=activity.getSharedPreferences("local_presets",Activity.MODE_PRIVATE)
         names.forEachIndexed{index,name->
