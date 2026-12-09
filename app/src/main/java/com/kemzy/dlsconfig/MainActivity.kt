@@ -103,7 +103,23 @@ class MainActivity : Activity() {
     }
 
 
-    // Keep the imported profile untouched; use IPv4 routes/DNS for this Android backend\n    // to avoid compatibility problems with dual-stack VPN routing.\n    private fun makeIpv4CompatibleConfig(raw: String): String {\n        val ipv4OnlyKeys = setOf("Address", "DNS", "AllowedIPs")\n        return raw.lineSequence().mapNotNull { line ->\n            val trimmed = line.trim()\n            val key = trimmed.substringBefore("=", "").trim()\n            if (key in ipv4OnlyKeys && "=" in trimmed) {\n                val value = trimmed.substringAfter("=").split(",")\n                    .map { it.trim() }\n                    .filter { it.isNotEmpty() && ":" !in it }\n                if (value.isEmpty()) null else "$key = ${value.joinToString(", ")}"\n            } else line\n        }.joinToString("\\n")\n    }\n\n    private fun launchDls() {
+    // Keep the imported profile untouched; use IPv4 routes/DNS for this Android backend
+    // to avoid compatibility problems with dual-stack VPN routing.
+    private fun makeIpv4CompatibleConfig(raw: String): String {
+        val ipv4OnlyKeys = setOf("Address", "DNS", "AllowedIPs")
+        return raw.lineSequence().mapNotNull { line ->
+            val trimmed = line.trim()
+            val key = trimmed.substringBefore("=", "").trim()
+            if (key in ipv4OnlyKeys && "=" in trimmed) {
+                val value = trimmed.substringAfter("=").split(",")
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() && ":" !in it }
+                if (value.isEmpty()) null else "$key = ${value.joinToString(", ")}"
+            } else line
+        }.joinToString("\n")
+    }
+
+    private fun launchDls() {
         val candidates = listOf("com.firsttouchgames.dls", "com.firsttouchgames.dls7", "com.firsttouchgames.dls2025", "com.firsttouchgames.dls2024", "com.firsttouchgames.dls2023")
         for (pkg in candidates) {
             val intent = packageManager.getLaunchIntentForPackage(pkg)
