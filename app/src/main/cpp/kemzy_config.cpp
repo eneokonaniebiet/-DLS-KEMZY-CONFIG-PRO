@@ -32,3 +32,24 @@ Java_com_kemzy_dlsconfig_NativeConfigBridge_nativeApplyConfig(
     }
     return JNI_TRUE;
 }
+
+extern "C"
+JNIEXPORT jintArray JNICALL
+Java_com_kemzy_dlsconfig_NativeConfigReader_nativeReadConfig(
+        JNIEnv* env, jobject /* thiz */) {
+    std::array<jint, kValueCount> snapshot{};
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        snapshot = g_values;
+    }
+
+    // Native defaults are 50 until the UI submits its first valid preset.
+    for (jint& value : snapshot) {
+        if (value == 0) value = 50;
+    }
+
+    jintArray result = env->NewIntArray(kValueCount);
+    if (result == nullptr) return nullptr;
+    env->SetIntArrayRegion(result, 0, kValueCount, snapshot.data());
+    return result;
+}
